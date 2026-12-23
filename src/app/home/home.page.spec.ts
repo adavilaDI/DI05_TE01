@@ -45,46 +45,55 @@ describe('HomePage', () => {
   // Comprueba que el componente se crea y que su contenido principal aparece.
   it('crea la página y muestra el formulario principal', () => {
     expect(component).toBeTruthy();
-    // TODO - Obsrevamos el elemento con selector "ion-card-title", solo tenemos uno en este caso
-    
+    // TODO - Observamos el elemento con selector "ion-card-title", solo tenemos uno en este caso
+    const elemento = fixture.nativeElement.querySelector('ion-card-title');
+    expect(elemento.textContent).toContain('Valida tu entrada');
   });
 
   // Estas pruebas comprueban reglas que no necesitan consultar servicios.
   describe('reglas síncronas', () => {
     // TODO - Una persona menor de 18 años no puede acceder.
     it('rechaza 17 años', () => {
-      
+      expect(component.esMayorDeEdad(17)).toBe(false);
     });
 
     // TODO - La edad mínima permitida es exactamente 18 años.
     it('acepta exactamente 18 años', () => {
-      
+      expect(component.esMayorDeEdad(18)).toBe(true);
     });
 
     // TODO - También se aceptan personas que superan la edad mínima.
     it('acepta una edad superior a 18 años', () => {
-      
+      expect(component.esMayorDeEdad(25)).toBe(true);
     });
 
     // TODO - Si faltan campos obligatorios, se muestra un error y no se consulta el servicio porque la solicitud se detiene antes.
     it('no solicita acceso cuando faltan datos obligatorios', async () => {
       // Llamar a solicitarAcceso
-  
-      /* Controlar los valores de estado y mensjae
-       * Comprobar que validarEntrada se puede llamar
+      await component.solicitarAcceso();
+      /* Controlar los valores de estado y mensaje
+       * Comprobar que validarEntrada no se puede llamar
        */
-
+      expect(component.estado).toBe('error');
+      expect(component.mensaje).toBe('Completa un nombre, un año válido y el código de entrada.');
+      expect(validarEntrada).not.toHaveBeenCalled();
     });
 
     // TODO - Una persona menor de edad se rechaza antes de validar su código.
     it('rechaza una persona menor antes de consultar la entrada', async () => {
       // Añadir valores necesarios del componente
+      component.nombre = 'Ana';
+      component.anyoNacimiento = new Date().getFullYear() - 17;
+      component.codigoEntrada = 'fest-2026';
 
       // Llamar a solicitarAcceso
-  
+      await component.solicitarAcceso();
       /* Controlar los valores de estado y mensjae
        * Comprobar que validarEntrada se puede llamar
        */
+      expect(component.estado).toBe('error');
+      expect(component.mensaje).toBe('El acceso está reservado a personas mayores de edad.');
+      expect(validarEntrada).not.toHaveBeenCalled();
     });
   });
 
@@ -100,48 +109,60 @@ describe('HomePage', () => {
     // TODO - Simula una promesa correcta y verifica el estado de carga y el resultado.
     it('indica carga y procesa una promesa resuelta', async () => {
       // Definir los valores de ResultadoEntrada para una entrada autorizada
-      
+      const resultadoEntrada = {
+          autorizada: true,
+          mensaje: 'Entrada válida. Puedes acceder al recinto.',
+      }
       // Resolver el mock con ResultadoEntrada
-      
+      validarEntrada.mockResolvedValue(resultadoEntrada);
       // Definir los valores del component
-
+      prepararFormulario();
       /* Llamar a solicitarAcceso
        * Comprobar el estado cargando
        * Esperar a que termine la solicitud
        */
-      
+      const solicitarAccesoPromesa = component.solicitarAcceso();
+
+      expect(component.estado).toBe('cargando');
+
+      await solicitarAccesoPromesa;
 
       /* Comprobar que validarEntrada se llame una vez
        * Comprobar pasándole el valor FEST-2026 a validarEntrada
        * Controlar los valores que deben tener estado y mensaje
        */
-
+      expect(validarEntrada).toHaveBeenCalledTimes(1);
+      expect(validarEntrada).toHaveBeenCalledWith('FEST-2026');
+      expect(component.mensaje).toBe('Entrada válida. Puedes acceder al recinto.');
+      expect(component.estado).toBe('exito');
     });
 
     // TODO - Una respuesta recibida correctamente también puede indicar que el
     // código no está autorizado; en ese caso se muestra el rechazo.
     it('muestra el rechazo de una entrada válida para la persona', async () => {
       // Resolver el mock con valores de rechazo
-      
+      validarEntrada.mockResolvedValue({autorizada: false, mensaje: 'El código no corresponde a una entrada válida.'});
       // Definir los valores del component
-
+      prepararFormulario();
       // Llamar a solicitarAcceso
-
+      await component.solicitarAcceso();
       //Controlar los valores que deben tener estado y mensaje
-
+      expect(component.mensaje).toBe('El código no corresponde a una entrada válida.');
+      expect(component.estado).toBe('error');
     });
 
     // Convierte un fallo de la promesa en un mensaje de error que el usuario
     // puede ver, en lugar de dejar la interfaz en estado de carga.
     it('convierte un rechazo de la promesa en un error visible', async () => {
       // Comprobar el valor del mock si hay un Error
-      
+      validarEntrada.mockRejectedValue(new Error('Error de red'));
       // Definir los valores del component
-
+      prepararFormulario();
       // Llamar a solicitarAcceso
-
+      await component.solicitarAcceso();
       //Controlar los valores que deben tener estado y mensaje
-
+      expect(component.estado).toBe('error');
+      expect(component.mensaje).toBe('No se ha podido consultar la entrada. Inténtalo de nuevo.');
     });
   });
 
