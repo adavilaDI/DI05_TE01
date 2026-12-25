@@ -1,8 +1,10 @@
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { HomePage } from './home.page';
 import { EdadService } from '../services/edad.service';
 import { EntradaService, ResultadoEntrada } from '../services/entrada.service';
+
 
 // Agrupa todas las pruebas relacionadas con la página principal.
 describe('HomePage', () => {
@@ -65,6 +67,14 @@ describe('HomePage', () => {
     // TODO - También se aceptan personas que superan la edad mínima.
     it('acepta una edad superior a 18 años', () => {
       expect(component.esMayorDeEdad(25)).toBe(true);
+    });
+
+    it('calcula la edad a partir del año de nacimiento', () => {
+      const edad = 25;
+      const anyoActual = new Date().getFullYear();
+      const anyoNacimiento = anyoActual - edad;
+
+      expect(component.calcularEdad(anyoNacimiento)).toBe(25);
     });
 
     // TODO - Si faltan campos obligatorios, se muestra un error y no se consulta el servicio porque la solicitud se detiene antes.
@@ -173,36 +183,52 @@ describe('HomePage', () => {
     /* TODO - Después de una respuesta autorizada, el resultado debe aparecer en el
      * DOM con la clase CSS que representa un estado correcto.
      */
+    const prepararFormulario = (): void => {
+      component.nombre = 'Alex García';
+      component.anyoNacimiento = new Date().getFullYear() - 25;
+      component.codigoEntrada = 'FEST-2026';
+    };
     it('pinta el resultado en el DOM después de una respuesta correcta', async () => {
       // Resolver el mock con los valores cuando hay acceso concedido
-      
+      const resultadoEntrada = {
+          autorizada: true,
+          mensaje: 'Entrada válida. Puedes acceder al recinto.',
+      }
+      validarEntrada.mockResolvedValue(resultadoEntrada);
+
       // Definir los valores del component
-
+      prepararFormulario();
       // Llamar a solicitarAcceso
-
+      await component.solicitarAcceso();
       // Detectar los cambios del fixture
-
+      fixture.detectChanges();
       //Observamos el selector con class="result"
-
+      const clase = fixture.nativeElement.querySelector('.result');
       // Comprobar los valores para textContent y classList
-
+      expect(clase?.textContent).toContain('Entrada válida. Puedes acceder al recinto.');
+      expect(clase?.classList.contains('success')).toBe(true);
     });
 
     // TODO - Comprueba que la plantilla muestra los campos, textos y ayuda necesarios
     // para que el usuario pueda completar y enviar el formulario.
     it('muestra los campos y textos principales del formulario', () => {
       // Crear una variable "html" de tipo HTMLElement
-      
+      const html: HTMLElement = fixture.nativeElement;
+
       /* Comprobar que el ion-card-title contiene el texto "Valida tu entrada"
        * textContent debe contener "Nombre"
        * textContent debe contener "Año de nacimiento"
        * textContent debe contener "Código de entrada"
        */
-      
+      expect(html.querySelector('ion-card-title')?.textContent).toContain('Valida tu entrada');
+      expect(html.textContent).toContain('Nombre');
+      expect(html.textContent).toContain('Año de nacimiento');
+      expect(html.textContent).toContain('Código de entrada');
       /* Comprobar el textContent del ion-button sea "Solicitar acceso" 
        * Comprobar que el elemento con id="codigo-entrada-ayuda" contenga el texto "FEST-2026"
        */
-
+      expect(html.querySelector('ion-button')?.textContent).toContain('Solicitar acceso');
+      expect(html.querySelector('#codigo-entrada-ayuda')?.textContent).toContain('FEST-2026');
     });
 
     // TODO - Verifica que el formulario refleja visualmente que la solicitud está en
@@ -221,80 +247,103 @@ describe('HomePage', () => {
       );
 
       // Definir los valores del component
-
+      prepararFormulario();
       // Llamar a solicitarAcceso
-
+      const solicitarAcceso = component.solicitarAcceso();
       // Detectar los cambios del fixture
-
+      fixture.detectChanges();
       // Guardar en una variable el primer ion-button como ---> as HTMLElement & { disabled: boolean }
-      
+      const boton = fixture.nativeElement.querySelector('ion-button') as HTMLElement & { disabled: boolean };
       // guardar en una variable el ion-spinner
-      
+      const spinner = fixture.nativeElement.querySelector('ion-spinner');
       /* Comprobar el estado cargando
        * Comprobar que boton.disabled es true
        * Comprobar que el spinner no sea null
        * Comprobar que el textContent contenga "Consultando"
        */
+      expect(component.estado).toBe('cargando');
+      expect(boton.disabled).toBe(true);
+      expect(spinner).not.toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Consultando');
       
       // Modificar los valores de resolver para que autorizada sea true y el mensaje "Acceso concedido"
-
+      resolver({
+        autorizada: true,
+        mensaje: 'Acceso concedido',
+      });
       // Esperar la solicitud (variable que recoge lo que devuelve solicitarAcceso)
-      
+      await solicitarAcceso;
     });
 
     // TODO - Comprueba que una entrada rechazada se muestra en el DOM con el mensaje
     // recibido y las clases y atributos HTML correspondientes al error.
     it('pinta el resultado con la clase de error', async () => {
       // Resolver el mock de validarEntrada siendo autorizada false y el mensaje "Código rechazado"
-      
+      const resultadoEntrada = {
+        autorizada: false,
+        mensaje: 'Código rechazado',
+      }
+      validarEntrada.mockResolvedValue(resultadoEntrada);
       // Definir los valores del component
-
+      prepararFormulario();
       // Llamar a solicitarAcceso
-
+      await component.solicitarAcceso();
       // Detectar los cambios del fixture
-
+      fixture.detectChanges();
       // Definir en una variable el valor del selector con class result as HTMLElement
-      
+      const resultado = fixture.nativeElement.querySelector('.result') as HTMLElement;
       /* Comprobar textContent 
        * Comprobar que classList sí contiene un class error
        * Comprobar que el atributo aria-live sea polite
        */
-
+      expect(resultado.textContent.trim()).toBe('Código rechazado');
+      expect(resultado.classList.contains('error')).toBe(true);
+      expect(resultado.getAttribute('aria-live')).toBe('polite');
     });
 
     // TODO - Comprueba que la plantilla muestra un mensaje de error cuando faltan
     // datos obligatorios antes de consultar el servicio de entradas.
     it('muestra el error de formulario en el HTML', async () => {
       // Llamar a solicitarAcceso
-
+      await component.solicitarAcceso();
       // Detectar los cambios del fixture
-
+      fixture.detectChanges();
       // Definir en una variable el valor del selector con class result as HTMLElement
-
+      const resultado = fixture.nativeElement.querySelector('.result') as HTMLElement;
       /* Comprobar textContent 
        * Comprobar que classList sí contiene un class error
        */
+      expect(resultado.textContent?.trim()).toBe('Completa un nombre, un año válido y el código de entrada.');
+      expect(resultado.classList.contains('error')).toBe(true);
     });
 
     // TODO- Los temporizadores simulados permiten avanzar el tiempo manualmente y
     // comprobar que el aviso permanece 4 segundos y después se limpia.
     it('borra el aviso cuando avanza el timer controlado', async () => {
       // Hacer uso de un timer falso
-      
+      vi.useFakeTimers();
       // Resolver el mock para autorizada true y mensaje "Temporal"
-      
+      const resultadoEntrada = {
+        autorizada: true,
+        mensaje: 'Temporal',
+      }
+      validarEntrada.mockResolvedValue(resultadoEntrada);
       // Definir los valores del component
-
+      prepararFormulario();
       /* Esperar la llamada a solicitarAcceso
        * Avanzar el tiempo hasta 3999
        * Comprobar que el mensaje sea Temporal
        */
-      
+      await component.solicitarAcceso();
+      vi.advanceTimersByTime(3999);
+      expect(component.mensaje).toBe('Temporal');
       /* Avanzar 1ms
        * Comprobar que estado es inicial
        * Comprobar que mensaje sea ""
        */
-      
+      vi.advanceTimersByTime(1);
+      expect(component.estado).toBe('inicial');
+      expect(component.mensaje).toBe('');
     });
   });
 
@@ -304,16 +353,24 @@ describe('HomePage', () => {
     /* Este mock de edadSErvice devuelve valores controlados para comprobar qué datos recibe la página sin utilizar la implementación real del servicio.
      * Simula las llamadas a los métodos y sus respuestas
      */
-    
+    const edadServiceMock = {
+      esAñoDeNacimientoValido: vi.fn().mockReturnValue(true),
+      calcularEdad: vi.fn().mockReturnValue(25),
+      esMayorDeEdad: vi.fn().mockReturnValue(true),
+    };
     // Crear un mock de entradaService permite que el flujo termine sin llamar al servicio real: simula que el código está autorizado.
-  
+    const entradaServiceMock = {
+      validarEntrada: vi.fn().mockReturnValue({autorizada: true, mensaje: 'Entrada válida. Puedes acceder al recinto.'})
+    }
 
     // Se reinicia el módulo anterior para configurar esta prueba con otro proveedor de EdadService.
     // TODO - Definir los providers
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [HomePage],
-      providers: [],
+      providers: [{provide: EntradaService, useValue: entradaServiceMock},
+        {provide: EdadService, useValue: edadServiceMock}
+      ],
     });
 
     /* Se crea una segunda instancia de HomePage usando los servicios simulados.
@@ -321,16 +378,21 @@ describe('HomePage', () => {
      * Definir mockComponent siendo este una nueva instancia de HomePage
      * Definir los valores de mockComponent.nombre y mockComponent.codigoEntrada
      */
-    
+    const mockFixture = TestBed.createComponent(HomePage);
+    const mockComponent = mockFixture.componentInstance;
+    mockComponent.nombre = 'Ana';
+    mockComponent.codigoEntrada = 'FEST-2026';
 
     /* Al solicitar el acceso, la página debe utilizar las funciones del mock y completar el flujo como si la persona fuera mayor de edad.
      * Llamar a solicitarAcceso con la nueva instancia
      */
-
+    await mockComponent.solicitarAcceso();
     /* Comprobar que calcularEdad se puede llamar
      * Comprobar que esMayorEdad se puede llamar con un valor (mismo valor definido en edadServiceMock)
      * Comprobar que estado tenga el valor exito
      */
-
+    expect(edadServiceMock.calcularEdad).toHaveBeenCalled();
+    expect(edadServiceMock.esMayorDeEdad).toHaveBeenCalledWith(25);
+    expect(mockComponent.estado).toBe('exito');
   });
 });
